@@ -90,6 +90,8 @@ Override with `OLLAMA_MODEL` or `OLLAMA_URL` (default `http://localhost:11434`).
 
 The app's sidebar has an "LLM backend" selector, so you can switch between Ollama, OpenRouter, Hugging Face (not supported) or none (grounded prompt only) without restarting; `LLM_BACKEND` sets the initial choice.
 
+**Public demo mode.** Setting `PUBLIC_DEMO=1` makes `app.py` use OpenRouter only: the backend selector is hidden and a notice says the project is not affiliated with UKHSA and that questions are sent to a third-party AI service. It still needs `OPENROUTER_API_KEY`; without it the app falls back to showing the grounded prompt. In every mode questions are limited to 500 characters, and `app.py` adds `src/` to the import path so it runs where the package is not installed.
+
 If no LLM is usable (Ollama not running, or `hf`/`openrouter` selected without its key), the app automatically falls back to showing the grounded prompt instead of an answer; `LLM_BACKEND=none` forces this. If a call to a working backend fails, the app shows the error. Retrieved sources are always listed. Retrieval evaluation (`ragdemo.evaluate`) does not use the LLM. Answer quality was checked by hand on a small sample (see `docs/evaluation.md`).
 
 ## Evaluation
