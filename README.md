@@ -229,3 +229,5 @@ I built this project with Claude Code (Anthropic's AI coding assistant) helping 
 
 ## Data
 Use public pages only, and check the licence (many GOV.UK pages are under the Open Government Licence). Do not commit raw data.
+
+Contains public sector information licensed under the Open Government Licence v3.0.
