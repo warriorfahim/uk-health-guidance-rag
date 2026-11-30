@@ -9,7 +9,7 @@ Small semantic-search + RAG demo over public UK health guidance: `.txt` pages â†
 ## Environment
 
 - Python 3.12 (local 3.12.10; CI uses `"3.12"`; `.python-version` contains `3.12`).
-- Use the virtual environment in `.venv/`. Do not suggest syntax or packages that need Python 3.13+.
+- Use the virtual environment in `rag_demo/` (gitignored). Do not suggest syntax or packages that need Python 3.13+.
 
 ## Commands
 

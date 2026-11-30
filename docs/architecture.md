@@ -53,7 +53,7 @@ answer with citations  →  app.py (Streamlit UI)
 - **Sources:** 32 GOV.UK guidance pages, curated by hand from the candidates that `fetch discover` writes to `data/sources.txt` (its default search is UK Health Security Agency `detailed_guide` pages). Content is Crown copyright under the Open Government Licence v3.0 unless a page states otherwise (the manifest records OGL v3.0; check each page's own licence).
 - **Cleaning:** `fetch.py` takes the page body from the Content API and converts the HTML to plain text. It ignores `script`, `style`, `nav` and `footer` content and starts a new line at block tags such as paragraphs, list items and headings.
 - **Chunk format:** `{"source", "chunk_id", "text"}`. The current baseline has 330 chunks from the 32 pages.
-- **Not committed:** `data/raw/`, `data/chunks.jsonl` and `data/index.faiss` are gitignored. FAISS row `i` must correspond to line `i` of `chunks.jsonl`, so changing the chunking requires re-running ingest and index.
+- **Not committed:** `data/raw/`. `data/chunks.jsonl` and `data/index.faiss` are gitignored and not normally committed; they were added once, in November 2026, for an online demo. FAISS row `i` must correspond to line `i` of `chunks.jsonl`, so changing the chunking requires re-running ingest and index.
 
 ## Models
 
