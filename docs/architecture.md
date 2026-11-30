@@ -25,6 +25,7 @@ top-k chunks
    │  llm.py      (generate(prompt) → text: Ollama, OpenRouter, or echo fallback)
    ▼
 answer with citations  →  app.py (Streamlit UI)
+                       →  service.py + api.py (optional FastAPI service)
 ```
 
 ## Components
@@ -42,7 +43,10 @@ answer with citations  →  app.py (Streamlit UI)
 | `evaluate.py` | Hit@k on the retrieval eval set | Page-level metric. `--misses` lists failed questions. |
 | `chunk_check.py` | Chunk-level hit rate | A chunk counts as answering if it contains the hand-written phrase in `eval/answer_spans.csv`; questions with no phrase are skipped. |
 | `answer_check.py` | Manual answer-quality report | Runs sampled in-scope and out-of-scope questions through retrieval (top 3) and the LLM, and writes a report to mark by hand. |
-| `app.py` | Streamlit interface | Retrieves the top 3 chunks, shows the answer and the sources, and has a sidebar backend selector. |
+| `app.py` | Streamlit interface | Retrieves the top 3 chunks and shows the answer and the sources. Has a sidebar backend selector; with `PUBLIC_DEMO=1` it uses OpenRouter only, hides the selector and shows a notice. Questions are limited to 500 characters. Adds `src/` to the import path so it runs where the package is not installed. |
+| `service.py` | Question answering for the API | Retrieves, asks the LLM and returns plain data with numbered sources; the answer is null when no LLM is usable. No web framework. |
+| `api.py` | FastAPI service (optional) | `GET /health` and `POST /ask` (question up to 500 characters, `k` from 1 to 10, default 3). The LLM is set by the server's `LLM_BACKEND`. Question text is not logged. No authentication or rate limiting. |
+| `Dockerfile` | Container for the API | CPU-only PyTorch; the embedding model is downloaded at build time. `data/` is not in the image and is mounted at run time. Built and run in GitHub Codespaces on 26 November 2026 with OpenRouter and checked with one question; not tested with Ollama or deployed publicly. |
 
 ## Data
 
@@ -63,7 +67,7 @@ answer with citations  →  app.py (Streamlit UI)
   - Cost: it is slower on CPU. Indexing the 330 chunks took about 98 s against 36 s, and embedding a question about 44 ms against 26 ms (`results/embedding_timing.txt`, one machine, rough). That is acceptable for a demo of this size.
   - bge's recommended query instruction prefix was tried (`--query-prefix`): a small chunk-level gain (2 questions at one k), none at page level, within noise on 51 questions, so the default uses no prefix (`docs/evaluation.md`). bge was also run at 100, 150 and 400 words (page-level and chunk-level results in `docs/evaluation.md`).
   - MiniLM caveat (for the earlier results): it reads at most 256 tokens per input and ignores the rest. 183 of the 330 baseline chunks (55%) are longer than that (median 259 tokens, maximum 409; `results/embedding_token_check.txt`), so for those chunks the last part of the text is not reflected in the embedding. With 100-word chunks none are over the limit (0 of 651) and with 150-word chunks 11 of 436 (3%); 400-word chunks are cut off much more (158 of 169, 93%), yet they scored as well on page-level Hit@k (see `docs/evaluation.md`), so that metric does not show the cost of truncation.
-- **LLM:** The default LLM backend is local Ollama (qwen2.5:7b), chosen so that questions and retrieved text never leave the machine and there are no API costs or rate limits. OpenRouter is an optional backend, selected in the sidebar. It is used with a free open-source model, which may be rate-limited. It sends the question and retrieved text to a third party, with no guarantee the models are hosted in the UK. A Hugging Face backend is still in the code but is not supported: it requires a paid subscription, and calls without one fail with HTTP 402.
+- **LLM:** The default LLM backend is local Ollama (qwen2.5:7b), chosen so that questions and retrieved text never leave the machine and there are no API costs or rate limits. OpenRouter is an optional backend, selected in the sidebar (the public demo mode, `PUBLIC_DEMO=1`, uses it only, so the local-first choice does not apply there). It is used with a free open-source model, which may be rate-limited. It sends the question and retrieved text to a third party, with no guarantee the models are hosted in the UK. A Hugging Face backend is still in the code but is not supported: it requires a paid subscription, and calls without one fail with HTTP 402.
 
 ## Design decisions and trade-offs
 
@@ -80,7 +84,7 @@ What the code does, and why. The reasons for chunking and the index were drafted
 - Answers are only as good as the retrieved passages. Hit@k is measured at page level, so it cannot see a case where the right page is retrieved but not the chunk holding the answer (the measles-risk question in `docs/evaluation.md`).
 - Retrieval baseline: Hit@1 0.90, Hit@3 0.98, Hit@5 0.98 on 51 questions (`results/retrieval_baseline.txt`). Other chunk sizes scored the same or slightly higher (100 words: 0.92, 0.98, 1.00; 150 words: 0.94, 0.98, 1.00; 400 words: 0.94, 0.98, 1.00; see `docs/evaluation.md`). A second embedding model, `BAAI/bge-small-en-v1.5` (512-token limit), scored 0.98, 1.00, 1.00 on the baseline chunks (`results/retrieval_bge_small.txt`); it is now the default embedding model (see Models above). The MiniLM rows above are the baseline and chunk-size runs; bge was also run at 100, 150 and 400 words (page-level Hit@1 0.98, 0.98 and 1.00, with no misses at k=5; see `docs/evaluation.md`).
 - 55% of the baseline chunks exceed MiniLM's 256-token limit, so their later text does not influence retrieval. The measles-risk answer sentence sits at about words 102 to 120 of chunk 0 in the 200-word chunks, inside that limit, so truncation is unlikely to explain that miss. Shorter chunks and a model with a longer input limit (bge-small-en-v1.5) both did as well or better, but neither isolates truncation as the cause of other misses.
-- Answer quality was judged by one person on 12 questions per model, so it is a spot check, not a benchmark.
+- Answer quality was judged by one person, on 12 questions per model at first and then on 32 in-scope and 6 out-of-scope questions (Ollama at 200 and 400 words, OpenRouter at 200 words), so it is a spot check, not a benchmark.
 - Grounding relies on the prompt alone; there is no automatic check that an answer is supported by the sources or that its citations are correct.
 - A chunk-level check (`chunk_check.py`, `eval/answer_spans.csv`) exists and all 51 questions now have a hand-written answer phrase. Across chunk sizes it gives Chunk-Hit@5 of 0.88, 0.88, 0.92 and 0.96 (MiniLM) and 0.88, 0.90, 0.96 and 1.00 (bge) at 100, 150, 200 and 400 words, so larger chunks retrieve the answering chunk more often, partly because they are an easier target; see `docs/evaluation.md`.
 - Future work: the larger answer check (32 in-scope and 6 out-of-scope questions) has been done with Ollama at 200 and 400 words and with OpenRouter at 200 words; the default stays at 200 words. Optional, low value: the same check with OpenRouter at 400 words (`--chunks data/chunks_400.jsonl --index data/index_400.faiss`), which would complete the pairing with Ollama; the default chunk size is already settled, so it would not change anything. Overlap was tested at 0, 20, 40 and 80 words and the default stays at 40. Hybrid search was implemented and compared (`--mode hybrid`); it did not meet the rule to become the default (Chunk-Hit@3 47 against 46 of 51, 49 needed), so it stays off by default.
