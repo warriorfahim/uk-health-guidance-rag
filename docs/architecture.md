@@ -1,6 +1,6 @@
 # Architecture
 
-> Status: the pipeline, components and data sections describe what the code does today. The design reasons for chunking and the index were drafted from the code and results, not recorded at the time; the author should confirm them.
+> Status: the pipeline, components and data sections describe what the code does today. The design reasons for chunking and the index were written after the code, from the code and results, and I have reviewed them.
 
 ## Overview
 
